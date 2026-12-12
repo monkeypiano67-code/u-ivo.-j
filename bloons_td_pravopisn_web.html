@@ -1,0 +1,2138 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bloons TD: Pravopisný web</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            overflow-x: hidden;
+        }
+        .font-display {
+            font-family: 'Fredoka', 'Inter', sans-serif;
+        }
+        .btn-3d {
+            transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+        }
+        .btn-3d:hover:not(:disabled) {
+            filter: brightness(1.04);
+            transform: translateY(-1px);
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(2px);
+        }
+        .btn-3d:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.45); }
+            50% { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0); }
+        }
+        .combo-glow {
+            animation: pulseGlow 1.6s infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Horní webová navigace a herní HUD -->
+    <header class="bg-slate-900/95 border-b border-white/10 px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5 z-20">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-500 via-amber-500 to-emerald-500 flex items-center justify-center text-xl shadow-lg">
+                🎈
+            </div>
+            <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h1 class="font-display font-bold text-base sm:text-lg text-white leading-none">
+                        Bloons TD: Pravopisný web
+                    </h1>
+                    <span id="hud-mode-badge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                        Bloons TD
+                    </span>
+                </div>
+                <nav class="flex items-center gap-1.5 mt-1.5" aria-label="Hlavní sekce webu">
+                    <button
+                        id="nav-tab-game"
+                        type="button"
+                        onclick="switchWebTab('game')"
+                        class="text-xs font-extrabold px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 cursor-pointer transition"
+                    >
+                        🎮 Hra
+                    </button>
+                    <button
+                        id="nav-tab-rules"
+                        type="button"
+                        onclick="switchWebTab('rules')"
+                        class="text-xs font-bold px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 cursor-pointer transition"
+                    >
+                        📚 Pravopisná pravidla
+                    </button>
+                    <button
+                        id="nav-tab-quiz"
+                        type="button"
+                        onclick="switchWebTab('quiz')"
+                        class="text-xs font-bold px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 cursor-pointer transition"
+                    >
+                        📝 Banka úloh
+                    </button>
+                </nav>
+            </div>
+        </div>
+
+        <!-- Herní ukazatele a rychlé akce -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <div class="flex items-center gap-1.5 bg-slate-800/90 border border-white/10 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-black">
+                <span>❤️</span>
+                <span id="hud-lives" class="text-rose-400">75</span>
+            </div>
+            <div class="flex items-center gap-1.5 bg-slate-800/90 border border-white/10 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-black">
+                <span>🪙</span>
+                <span id="hud-gold" class="text-amber-300">180</span>
+            </div>
+            <div class="flex items-center gap-1.5 bg-slate-800/90 border border-white/10 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-black" title="Mince získané za výhru celé hry pro nákup nových profesí">
+                <span>💰</span>
+                <span id="hud-mode-coins" class="text-yellow-300">0</span>
+            </div>
+            <div class="flex items-center gap-1.5 bg-slate-800/90 border border-white/10 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-black">
+                <span>🌊</span>
+                <span><span id="hud-wave" class="text-sky-300">0</span>/<span id="hud-max-wave" class="text-slate-400">14</span></span>
+            </div>
+            <div class="flex items-center gap-1.5 bg-slate-800/90 border border-white/10 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-black">
+                <span>🔥</span>
+                <span id="hud-streak" class="text-orange-400">0x</span>
+            </div>
+
+            <button
+                id="btn-theme"
+                type="button"
+                onclick="toggleTheme()"
+                class="btn-3d bg-slate-800 hover:bg-slate-700 border border-white/10 px-2.5 py-1.5 rounded-xl text-xs font-extrabold text-slate-200 cursor-pointer"
+                title="Přepnout motiv (světlý / tmavý)"
+            >
+                🌓 Motiv
+            </button>
+
+            <button
+                id="btn-sound"
+                type="button"
+                onclick="toggleSound()"
+                class="btn-3d bg-slate-800 hover:bg-slate-700 border border-white/10 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer"
+                title="Zapnout / vypnout zvuk"
+            >
+                🔊
+            </button>
+
+            <button
+                type="button"
+                onclick="openStartModal()"
+                class="btn-3d bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 px-3 py-1.5 rounded-xl text-xs font-extrabold text-amber-200 cursor-pointer"
+            >
+                🛒 Profese & Obchod
+            </button>
+        </div>
+    </header>
+
+    <!-- WEBCARD / SEKCE 1: HERNÍ PLÁTNO + PRAVOPISNÝ VÝCVIK -->
+    <main id="section-game" class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 sm:p-4 max-w-[1600px] w-full mx-auto">
+
+        <!-- Levý sloupec: Herní plátno + stav umístění + obchod s věžemi -->
+        <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-3">
+            <div id="placement-banner" class="bg-slate-900 border border-white/10 rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div id="placement-status-text" class="font-semibold text-slate-300">
+                    Vyber věž dole (klávesy <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-amber-300">1–6</kbd>) a kliknutím ji postav mimo cestu.
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="canvas-combo-chip" class="hidden px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 font-extrabold combo-glow">
+                        ⚡ Série <span id="hud-combo-mult">1.0x</span>
+                    </span>
+                    <button
+                        id="btn-cancel-place"
+                        type="button"
+                        onclick="cancelPlacement()"
+                        class="hidden bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/30 px-2.5 py-1 rounded-lg font-bold cursor-pointer"
+                    >
+                        ✕ Zrušit výběr
+                    </button>
+                </div>
+            </div>
+
+            <div class="relative flex-1 min-h-[360px] sm:min-h-[440px] lg:min-h-[500px] rounded-3xl overflow-hidden border-2 border-emerald-900/70 shadow-2xl bg-emerald-950">
+                <canvas id="game-canvas"></canvas>
+
+                <!-- Rychlé ovládání vln / akce přímo nad plátnem -->
+                <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
+                    <div class="pointer-events-auto flex items-center gap-2 bg-slate-950/85 backdrop-blur border border-white/15 rounded-2xl px-3 py-1.5 text-xs font-extrabold text-slate-200 shadow-lg">
+                        <span>🎈 Balónky: <strong id="hud-bloon-count" class="text-rose-300">0</strong></span>
+                        <span class="text-slate-600">•</span>
+                        <span>🏰 Věže: <strong id="hud-tower-count" class="text-sky-300">0</strong></span>
+                    </div>
+
+                    <button
+                        id="btn-next-wave"
+                        type="button"
+                        onclick="startNextWave()"
+                        class="pointer-events-auto btn-3d bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-b-4 border-amber-700 px-4 py-2 rounded-2xl font-black text-xs sm:text-sm cursor-pointer shadow-xl"
+                    >
+                        ▶ Spustit 1. vlnu
+                    </button>
+                </div>
+
+                <!-- Plovoucí panel vylepšení / prodeje vybrané věže -->
+                <div id="tower-upgrade-panel" class="hidden absolute bottom-3 left-3 right-3 sm:left-auto sm:right-3 sm:w-80 bg-slate-900/95 backdrop-blur border-2 border-amber-400/50 rounded-2xl p-3.5 shadow-2xl z-10">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span id="upg-tower-icon" class="text-xl">🎯</span>
+                                <h3 id="upg-tower-name" class="font-display font-bold text-base text-white">Věž</h3>
+                                <span id="upg-tower-level" class="text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300">Úr. 1</span>
+                            </div>
+                            <p id="upg-tower-stats" class="text-[11px] text-slate-300 mt-1">Poškození • Dostřel • Rychlost</p>
+                        </div>
+                        <button
+                            type="button"
+                            onclick="closeUpgradePanel()"
+                            class="text-slate-400 hover:text-white text-sm font-bold px-1.5 cursor-pointer"
+                        >
+                            ✕
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 mt-3">
+                        <button
+                            id="btn-upgrade-tower"
+                            type="button"
+                            onclick="upgradeSelectedTower()"
+                            class="btn-3d bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-b-4 border-amber-700 py-2 px-2.5 rounded-xl font-black text-xs cursor-pointer"
+                        >
+                            ⬆ Vylepšit (<span id="upg-cost">80</span> 🪙)
+                        </button>
+                        <button
+                            id="btn-sell-tower"
+                            type="button"
+                            onclick="sellSelectedTower()"
+                            class="btn-3d bg-gradient-to-b from-rose-400 to-rose-600 text-white border-b-4 border-rose-800 py-2 px-2.5 rounded-xl font-black text-xs cursor-pointer"
+                        >
+                            💸 Prodat (+<span id="sell-refund">50</span> 🪙)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Obchod s věžemi -->
+            <div class="bg-slate-900/95 border border-white/10 rounded-3xl p-3">
+                <div class="flex items-center justify-between gap-2 mb-2 px-1">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                        🏰 Obranné věže
+                    </span>
+                    <span class="text-[11px] text-slate-400">
+                        Klikni na věž na mapě pro <strong class="text-amber-300">U</strong> vylepšení nebo <strong class="text-rose-300">S</strong> prodej
+                    </span>
+                </div>
+                <div id="tower-shop-grid" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2"></div>
+            </div>
+        </section>
+
+        <!-- Pravý sloupec: Pravopisný diktát / výběr -->
+        <aside class="lg:col-span-5 xl:col-span-4 bg-slate-900/95 border border-white/10 rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-xl">
+            <div class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <div>
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">
+                            ✍️ Pravopisný výcvik
+                        </span>
+                        <h2 id="dictation-mode-title" class="font-display font-bold text-lg text-white">
+                            Fonetický pravopis (p–b, t–d, s–z, v–f)
+                        </h2>
+                    </div>
+                    <select
+                        id="category-select"
+                        onchange="changeCategoryFromSelect(this.value)"
+                        class="bg-slate-800 text-white border border-white/15 rounded-xl px-2.5 py-1.5 text-xs font-bold focus:outline-none focus:border-emerald-400 cursor-pointer"
+                    >
+                        <option value="phonetic">Fonetický pravopis (p–b, t–d, s–z, v–f)</option>
+                        <option value="u_uzke">ů / ú (výběr ů / ú)</option>
+                        <option value="iy_yy">i / í a y / ý</option>
+                        <option value="ve_pe_be_me">bě/bje vě/vje pě mě/mně</option>
+                        <option value="root">Kořen slova</option>
+                        <option value="sz_vz">s / z / vz</option>
+                        <option value="all">Všechny okruhy (mix)</option>
+                    </select>
+                </div>
+
+                <div class="bg-gradient-to-br from-slate-800/90 to-slate-900 border border-white/10 rounded-2xl p-4 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span id="word-category-pill" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30">
+                            Fonetický pravopis
+                        </span>
+                        <span id="ai-status-pill" class="text-[11px] font-bold text-emerald-300">
+                            🤖 Fronta připravena
+                        </span>
+                    </div>
+
+                    <p id="word-prompt" class="text-xs sm:text-sm font-semibold text-slate-300 leading-relaxed">
+                        Přepiš fonetický zápis správně spisovně:
+                    </p>
+
+                    <div id="word-display" class="font-display font-bold text-2xl sm:text-3xl text-amber-300 tracking-wide py-1">
+                        [dup]
+                    </div>
+
+                    <div id="word-hint" class="text-xs text-slate-400 bg-slate-900/70 border border-white/5 rounded-xl px-3 py-2">
+                        Nápověda: Počkej na další úlohu...
+                    </div>
+                </div>
+
+                <form id="typing-form" onsubmit="handleTypingSubmit(event)" class="space-y-2.5">
+                    <label for="answer-input" class="block text-xs font-bold text-slate-300">
+                        Napiš správnou odpověď a stiskni <span class="text-amber-300">Enter</span>:
+                    </label>
+                    <div class="flex gap-2">
+                        <input
+                            id="answer-input"
+                            type="text"
+                            autocomplete="off"
+                            autocorrect="off"
+                            autocapitalize="off"
+                            spellcheck="false"
+                            placeholder="Sem napiš odpověď..."
+                            class="flex-1 bg-slate-950 text-white border-2 border-slate-700 focus:border-emerald-400 rounded-2xl px-4 py-3 text-sm sm:text-base font-bold focus:outline-none transition"
+                        />
+                        <button
+                            type="submit"
+                            class="btn-3d bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 border-b-4 border-emerald-800 px-4 sm:px-5 py-3 rounded-2xl font-black text-sm cursor-pointer shrink-0"
+                        >
+                            Odeslat
+                        </button>
+                    </div>
+                </form>
+
+                <div id="choices-container" class="hidden grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+                <div id="typing-feedback" class="min-h-[48px] bg-slate-800/70 border border-white/10 rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-200 flex items-center">
+                    Správná odpověď přidá 🪙 a spustí ⚡ SUPER SALVU všech věží!
+                </div>
+            </div>
+
+            <div class="border-t border-white/10 pt-3">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+                    ✅ Nedávno zvládnutá slova
+                </div>
+                <div id="recent-words-list" class="flex flex-wrap gap-1.5 min-h-[28px]">
+                    <span class="text-xs text-slate-500">Zatím žádné vyřešené slovo</span>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- SEKCE 2: PRAVOPISNÁ PRAVIDLA -->
+    <section id="section-rules" class="hidden flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-4">
+        <div class="bg-slate-900/95 border border-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4 mb-5">
+                <div>
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">Příručka českého pravopisu</span>
+                    <h2 class="font-display font-bold text-2xl text-white mt-0.5">Pravopisná pravidla pro trénink</h2>
+                </div>
+                <button
+                    type="button"
+                    onclick="switchWebTab('game')"
+                    class="btn-3d bg-emerald-500 text-slate-950 font-black text-xs px-4 py-2 rounded-xl cursor-pointer"
+                >
+                    ← Zpět do hry
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <article class="bg-slate-800/70 border border-white/10 rounded-2xl p-4 space-y-1.5">
+                    <h3 class="font-display font-bold text-base text-amber-300">1. bě/bje, vě/vje, pě, mě/mně</h3>
+                    <p class="text-slate-300"><strong>vě / vje:</strong> <em>vědět, větev</em> (vě); <em>vjezd</em> od <em>jet</em> (vje).</p>
+                    <p class="text-slate-300"><strong>pě:</strong> po <em>p</em> píšeme vždy <em>pě</em>: <em>pěkný, pěšina</em>.</p>
+                    <p class="text-slate-300"><strong>bě / bje:</strong> <em>běžet, oběd</em>; v cizím slově <em>objekt</em> píšeme <em>bje</em>.</p>
+                    <p class="text-slate-300"><strong>mě / mně:</strong> <em>mě</em> (4. pád), <em>mně</em> (3. pád), <em>zapomněl</em>.</p>
+                </article>
+
+                <article class="bg-slate-800/70 border border-white/10 rounded-2xl p-4 space-y-1.5">
+                    <h3 class="font-display font-bold text-base text-amber-300">2. ů / ú</h3>
+                    <p class="text-slate-300"><strong>ů</strong> píšeme uvnitř a na konci slova po souhlásce: <em>dům, stůl, klíčů, vůně, kůň</em>.</p>
+                    <p class="text-slate-300"><strong>ú</strong> píšeme na začátku slova: <em>úkol, úsměv, úroda, úkryt, úterý</em>.</p>
+                </article>
+
+                <article class="bg-slate-800/70 border border-white/10 rounded-2xl p-4 space-y-1.5">
+                    <h3 class="font-display font-bold text-base text-amber-300">3. Fonetický pravopis (znělost)</h3>
+                    <p class="text-slate-300"><strong>[dup] → dub</strong> (tvary <em>dubu, dubem</em> odhalí <em>b</em>).</p>
+                    <p class="text-slate-300"><strong>[gbabičce] → k babičce</strong> (spodoba znělosti před <em>b</em>).</p>
+                    <p class="text-slate-300"><strong>[fčera] → včera</strong>, <strong>[fšehno] → všechno</strong>, <strong>[cera] → dcera</strong>.</p>
+                </article>
+
+                <article class="bg-slate-800/70 border border-white/10 rounded-2xl p-4 space-y-1.5">
+                    <h3 class="font-display font-bold text-base text-amber-300">4. Kořen slova a s / z / vz</h3>
+                    <p class="text-slate-300"><strong>Kořen:</strong> <em>lesní • zalesnit • lesík</em> → kořen <strong>les</strong>; <em>voda • vodník</em> → <strong>vod</strong>.</p>
+                    <p class="text-slate-300"><strong>s / z / vz:</strong> <em>s kamarády</em> (s kým, s čím), <em>z lesa</em> (odkud), <em>vzlétnout, zhasnout, sbalit</em>.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- SEKCE 3: BANKA ÚLOH A RYCHLÝ TEST -->
+    <section id="section-quiz" class="hidden flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-4">
+        <div class="bg-slate-900/95 border border-white/10 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+                <div>
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-sky-400">Přehled úloh</span>
+                    <h2 class="font-display font-bold text-2xl text-white mt-0.5">Banka pravopisných úloh</h2>
+                </div>
+                <button
+                    type="button"
+                    onclick="switchWebTab('game')"
+                    class="btn-3d bg-emerald-500 text-slate-950 font-black text-xs px-4 py-2 rounded-xl cursor-pointer"
+                >
+                    ← Zpět do hry
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="quiz-bank-list"></div>
+        </div>
+    </section>
+
+    <!-- Modální okno: Výběr profese/režimu, okruhu a obchod za výherní mince -->
+    <div id="modal-start" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 z-40 overflow-y-auto">
+        <div class="bg-white text-slate-900 rounded-3xl max-w-4xl w-full p-5 sm:p-7 shadow-2xl border-4 border-slate-200 my-auto max-h-[92vh] overflow-y-auto">
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+                <div>
+                    <span class="inline-block text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 mb-1">
+                        Webová hra + Profese + Český pravopis
+                    </span>
+                    <p class="text-xs sm:text-sm font-semibold text-slate-600 mt-0.5">
+                        Vyber pravopisný okruh a začni hrát. Za výhru celé hry získáš 💰 mince na nákup nových herních profesí!
+                    </p>
+                </div>
+
+                <div class="bg-amber-100 border-2 border-amber-400 text-amber-950 px-4 py-2 rounded-2xl text-right shrink-0">
+                    <div class="text-[10px] font-black uppercase tracking-wider text-amber-700">Mince režimů</div>
+                    <div id="start-mode-coins" class="font-display font-bold text-xl leading-tight">0 💰</div>
+                </div>
+            </div>
+
+            <!-- Obchod s novými profesemi a hrami za výherní mince -->
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 mt-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                        🛒 Obchod s novými hrami a profesemi (za 💰 mince)
+                    </span>
+                    <span class="text-[11px] font-bold text-amber-800">
+                        Zhruba 2 výhry v klasické hře = 1 nová profese
+                    </span>
+                </div>
+                <div id="unlockable-modes-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+
+                <div class="border-t border-amber-300/80 pt-2.5">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900">
+                            ✅ OWNED — Odemčené hry & profese
+                        </div>
+                        <button
+                            type="button"
+                            onclick="claimFishingStarterPack()"
+                            class="text-[10px] font-black px-2 py-0.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-950 border border-sky-300 cursor-pointer"
+                        >
+                            🎣 Rychle přidat Fisher do OWNED
+                        </button>
+                    </div>
+                    <div id="owned-modes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
+                </div>
+            </div>
+
+            <!-- Výběr pravopisného okruhu -->
+            <div class="mt-4">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
+                    2. Vyber pravopisný okruh
+                </div>
+                <div id="start-categories-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                    <button type="button" data-cat="phonetic" onclick="selectStartCategory('phonetic')" class="start-cat-btn border-4 border-sky-500 bg-sky-50 rounded-xl p-2.5 text-left cursor-pointer">
+                        <div class="font-extrabold text-xs text-sky-950">🔊 Fonetický pravopis</div>
+                        <div class="text-[10px] text-sky-800 mt-0.5">p–b, t–d, s–z, v–f (psaní)</div>
+                    </button>
+                    <button type="button" data-cat="u_uzke" onclick="selectStartCategory('u_uzke')" class="start-cat-btn border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 rounded-xl p-2.5 text-left cursor-pointer">
+                        <div class="font-extrabold text-xs text-slate-900">ů / ú</div>
+                        <div class="text-[10px] text-slate-600 mt-0.5">výběr dvou slov (ů / ú)</div>
+                    </button>
+                    <button type="button" data-cat="iy_yy" onclick="selectStartCategory('iy_yy')" class="start-cat-btn border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 rounded-xl p-2.5 text-left cursor-pointer">
+                        <div class="font-extrabold text-xs text-slate-900">i / í a y / ý</div>
+                        <div class="text-[10px] text-slate-600 mt-0.5">doplňování (výběr)</div>
+                    </button>
+                    <button type="button" data-cat="ve_pe_be_me" onclick="selectStartCategory('ve_pe_be_me')" class="start-cat-btn border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 rounded-xl p-2.5 text-left cursor-pointer">
+                        <div class="font-extrabold text-xs text-slate-900">bě/bje vě/vje pě mě/mně</div>
+                        <div class="text-[10px] text-slate-600 mt-0.5">skupiny po retnicích (výběr)</div>
+                    </button>
+                    <button type="button" data-cat="root" onclick="selectStartCategory('root')" class="start-cat-btn border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 rounded-xl p-2.5 text-left cursor-pointer">
+                        <div class="font-extrabold text-xs text-slate-900">🌱 Kořen slova</div>
+                        <div class="text-[10px] text-slate-600 mt-0.5">najdi kořen (psaní)</div>
+                    </button>
+                    <button type="button" data-cat="sz_vz" onclick="selectStartCategory('sz_vz')" class="start-cat-btn border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 rounded-xl p-2.5 text-left cursor-pointer">
+                        <div class="font-extrabold text-xs text-slate-900">s / z / vz</div>
+                        <div class="text-[10px] text-slate-600 mt-0.5">předpony a předložky (psaní)</div>
+                    </button>
+                    <button type="button" data-cat="all" onclick="selectStartCategory('all')" class="start-cat-btn border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 rounded-xl p-2.5 text-left cursor-pointer sm:col-span-2 lg:col-span-2">
+                        <div class="font-extrabold text-xs text-slate-900">🎲 Všechny okruhy (mix)</div>
+                        <div class="text-[10px] text-slate-600 mt-0.5">automaticky přepíná výběr a psaní podle slova</div>
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-5 flex justify-end gap-3">
+                <button
+                    type="button"
+                    onclick="beginGame()"
+                    class="btn-3d w-full sm:w-auto bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 border-b-4 border-emerald-800 px-8 py-3.5 rounded-2xl font-display font-bold text-lg cursor-pointer shadow-lg"
+                >
+                    🚀 Hrát!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modální okno: Konec hry / Vítězství -->
+    <div id="modal-end" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-white text-slate-900 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl border-4 border-slate-200">
+            <div id="end-emoji" class="text-5xl mb-2">🏆</div>
+            <h2 id="end-title" class="font-display font-bold text-2xl sm:text-3xl text-slate-950">Vítězství!</h2>
+            <p id="end-subtitle" class="text-sm text-slate-600 mt-1">Skvěle jsi zvládl výzvu i český pravopis.</p>
+
+            <div id="end-win-reward" class="hidden mt-3 bg-amber-100 border-2 border-amber-400 text-amber-950 rounded-2xl py-2 px-3 text-xs sm:text-sm font-black">
+                🎉 Odměna za výhru: <span id="end-coins-earned">+110 💰</span> • Celkem: <span id="end-coins-total">110 💰</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 my-5 bg-slate-100 rounded-2xl p-3.5">
+                <div>
+                    <div class="text-[11px] font-bold text-slate-500 uppercase">Vlna</div>
+                    <div id="end-wave" class="font-display font-bold text-xl text-slate-900">14</div>
+                </div>
+                <div>
+                    <div class="text-[11px] font-bold text-slate-500 uppercase">Slova</div>
+                    <div id="end-words" class="font-display font-bold text-xl text-emerald-700">0</div>
+                </div>
+                <div>
+                    <div class="text-[11px] font-bold text-slate-500 uppercase">Akce / prasknutí</div>
+                    <div id="end-pops" class="font-display font-bold text-xl text-rose-600">0</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <button
+                    type="button"
+                    onclick="openStartModalFromEnd()"
+                    class="btn-3d flex-1 bg-amber-100 hover:bg-amber-200 text-amber-950 border-2 border-amber-400 py-3 px-4 rounded-2xl font-extrabold text-sm cursor-pointer"
+                >
+                    🛒 Profese & Obchod
+                </button>
+                <button
+                    type="button"
+                    onclick="restartGame()"
+                    class="btn-3d flex-1 bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 border-b-4 border-emerald-800 py-3 px-4 rounded-2xl font-black text-sm cursor-pointer"
+                >
+                    🔄 Hrát znovu
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Patička webu -->
+    <footer class="bg-slate-900/90 border-t border-white/10 px-4 py-2.5 text-center text-xs text-slate-400">
+        Bloons TD: Pravopisný web • Interaktivní procvičování pravopisu a herních profesí
+    </footer>
+
+    <script>
+        /* =====================================================================
+           KONFIGURACE HERNÍCH REŽIMŮ, VĚŽÍ, BALÓNKŮ A SLOV
+           ===================================================================== */
+        const GAME_MODES = {
+            classic: {
+                id: 'classic',
+                label: 'Bloons TD',
+                lives: 75,
+                startGold: 180,
+                maxWaves: 14,
+                penaltyGold: 45,
+                costMultiplier: 1.25,
+                speedMultiplier: 1.35,
+                hpMultiplier: 1.5,
+                goldRewardMultiplier: 1.0,
+                winRewardCoins: 110,
+                autoWaves: false
+            },
+            fishing: {
+                id: 'fishing',
+                label: '🎣 Fisher',
+                lives: 70,
+                startGold: 185,
+                maxWaves: 14,
+                penaltyGold: 45,
+                costMultiplier: 1.25,
+                speedMultiplier: 1.35,
+                hpMultiplier: 1.5,
+                goldRewardMultiplier: 1.05,
+                winRewardCoins: 190,
+                unlockCost: 200,
+                shortDesc: 'Lov ryb a pravopisná návnada za 🪙 i 💰.',
+                autoWaves: false,
+                fishingBonusEvery: 3
+            },
+            miner: {
+                id: 'miner',
+                label: '⛏️ Miner',
+                lives: 65,
+                startGold: 210,
+                maxWaves: 14,
+                penaltyGold: 50,
+                costMultiplier: 1.3,
+                speedMultiplier: 1.45,
+                hpMultiplier: 1.6,
+                goldRewardMultiplier: 1.1,
+                winRewardCoins: 220,
+                unlockCost: 200,
+                shortDesc: 'Těžba rud a krystalů v dole s pravopisným bonusem.',
+                autoWaves: false,
+                fastTowers: true
+            },
+            cafe_worker: {
+                id: 'cafe_worker',
+                label: '☕ Café Worker',
+                lives: 90,
+                startGold: 230,
+                maxWaves: 14,
+                penaltyGold: 55,
+                costMultiplier: 1.3,
+                speedMultiplier: 1.3,
+                hpMultiplier: 1.7,
+                goldRewardMultiplier: 1.1,
+                winRewardCoins: 240,
+                unlockCost: 220,
+                shortDesc: 'Příprava kávy a zákusků pro hosty v kavárně.',
+                autoWaves: false,
+                bossRush: true
+            }
+        };
+
+        const TOWER_TYPES = {
+            dart: {
+                id: 'dart',
+                keyNum: '1',
+                name: 'Šipková věž',
+                icon: '🎯',
+                cost: 60,
+                damage: 1,
+                range: 135,
+                fireRate: 0.72,
+                color: '#38bdf8',
+                desc: 'Rychlá střelba šipkami'
+            },
+            tack: {
+                id: 'tack',
+                keyNum: '2',
+                name: 'Ostnatý kruh',
+                icon: '✳️',
+                cost: 85,
+                damage: 1,
+                range: 105,
+                fireRate: 1.05,
+                color: '#f59e0b',
+                desc: '8 ostnů do všech stran'
+            },
+            sniper: {
+                id: 'sniper',
+                keyNum: '3',
+                name: 'Odstřelovač',
+                icon: '🔭',
+                cost: 115,
+                damage: 3,
+                range: 360,
+                fireRate: 1.45,
+                color: '#a855f7',
+                desc: 'Velký dosah i průbojnost'
+            },
+            frost: {
+                id: 'frost',
+                keyNum: '4',
+                name: 'Mrazivá věž',
+                icon: '❄️',
+                cost: 95,
+                damage: 1,
+                range: 120,
+                fireRate: 1.15,
+                color: '#22d3ee',
+                slowFactor: 0.55,
+                desc: 'Zpomaluje balónky mrazem'
+            },
+            bomb: {
+                id: 'bomb',
+                keyNum: '5',
+                name: 'Bombomet',
+                icon: '💣',
+                cost: 130,
+                damage: 2,
+                range: 145,
+                fireRate: 1.35,
+                splashRadius: 62,
+                color: '#ef4444',
+                desc: 'Plošný výbuch do okolí'
+            },
+            laser: {
+                id: 'laser',
+                keyNum: '6',
+                name: 'Plazmové dělo',
+                icon: '⚡',
+                cost: 165,
+                damage: 3,
+                range: 175,
+                fireRate: 0.55,
+                color: '#4ade80',
+                desc: 'Rychlé energetické výboje'
+            }
+        };
+
+        const BLOON_LAYERS = [
+            { name: 'Červený', hp: 1, speed: 56, radius: 14, fill: '#ef4444', stroke: '#991b1b', reward: 6 },
+            { name: 'Modrý', hp: 2, speed: 70, radius: 15, fill: '#3b82f6', stroke: '#1d4ed8', reward: 9 },
+            { name: 'Zelený', hp: 3, speed: 84, radius: 16, fill: '#22c55e', stroke: '#15803d', reward: 12 },
+            { name: 'Žlutý', hp: 4, speed: 102, radius: 17, fill: '#eab308', stroke: '#a16207', reward: 16 },
+            { name: 'Fialový', hp: 7, speed: 92, radius: 19, fill: '#a855f7', stroke: '#6b21a8', reward: 22 },
+            { name: 'Kovový', hp: 12, speed: 74, radius: 21, fill: '#94a3b8', stroke: '#334155', reward: 30 }
+        ];
+
+        const PATH_WAYPOINTS = [
+            { x: 0.04, y: 0.24 },
+            { x: 0.26, y: 0.24 },
+            { x: 0.26, y: 0.72 },
+            { x: 0.52, y: 0.72 },
+            { x: 0.52, y: 0.26 },
+            { x: 0.76, y: 0.26 },
+            { x: 0.76, y: 0.74 },
+            { x: 0.96, y: 0.74 }
+        ];
+
+        const INITIAL_WORDS = {
+            phonetic: [
+                { display: '[dup]', answer: 'dub', hint: 'Na konci p, ale v tvarech dubu, dubem je b.', category: 'phonetic', catLabel: 'Fonetický pravopis' },
+                { display: '[gbabičce]', answer: 'k babičce', hint: 'Spodoba znělosti před b – píšeme k babičce.', category: 'phonetic', catLabel: 'Fonetický pravopis' },
+                { display: '[zahrátka]', answer: 'zahrádka', hint: 'Odvozeno od slova zahrada (d).', category: 'phonetic', catLabel: 'Fonetický pravopis' },
+                { display: '[cera]', answer: 'dcera', hint: 'Na začátku se píše dc-.', category: 'phonetic', catLabel: 'Fonetický pravopis' },
+                { display: '[fčera]', answer: 'včera', hint: 'V před neznělým č zní jako [f].', category: 'phonetic', catLabel: 'Fonetický pravopis' },
+                { display: '[fšehno]', answer: 'všechno', hint: 'Na začátku se píše vš-.', category: 'phonetic', catLabel: 'Fonetický pravopis' },
+                { display: '[skrz les]', answer: 'skrz les', hint: 'Předložka skrz se píše s s.', category: 'phonetic', catLabel: 'Fonetický pravopis' },
+                { display: '[ot bratra]', answer: 'od bratra', hint: 'Předložka od má na konci d.', category: 'phonetic', catLabel: 'Fonetický pravopis' }
+            ],
+            u_uzke: [
+                { display: 'd_m • st_l', answer: 'dům • stůl', choices: ['dům • stůl', 'dúm • stúl'], hint: 'Uvnitř a na konci slova po souhlásce píšeme ů.', category: 'u_uzke', catLabel: 'ů / ú' },
+                { display: '_kol • _směv', answer: 'úkol • úsměv', choices: ['ůkol • ůsměv', 'úkol • úsměv'], hint: 'Na začátku slova píšeme ú.', category: 'u_uzke', catLabel: 'ů / ú' },
+                { display: 'klíč_ • v_ně', answer: 'klíčů • vůně', choices: ['klíčů • vůně', 'klíčí • vúňe'], hint: 'Dlouhé u uvnitř/na konci slova po souhlásce je ů.', category: 'u_uzke', catLabel: 'ů / ú' },
+                { display: '_roda • _kryt', answer: 'úroda • úkryt', choices: ['úroda • úkryt', 'ůroda • ůkryt'], hint: 'Začátek slova má vždy ú.', category: 'u_uzke', catLabel: 'ů / ú' }
+            ],
+            iy_yy: [
+                { display: 'r_chlý vlak', answer: 'rychlý vlak', choices: ['rychlý vlak', 'richlý vlak'], hint: 'Po r ve slově rychlý se píše tvrdé y.', category: 'iy_yy', catLabel: 'i / í a y / ý' },
+                { display: 'č_stý potok', answer: 'čistý potok', choices: ['čistý potok', 'čystý potok'], hint: 'Po č se běžně píše měkké i.', category: 'iy_yy', catLabel: 'i / í a y / ý' },
+                { display: 'v_dra u řeky', answer: 'vydra u řeky', choices: ['vydra u řeky', 'vidra u řeky'], hint: 'Slovo vydra patří mezi vyjmenovaná slova po v.', category: 'iy_yy', catLabel: 'i / í a y / ý' },
+                { display: 's kamarád_', answer: 's kamarády', choices: ['s kamarády', 's kamarádi'], hint: '7. pád množného čísla mužského rodu končí -y.', category: 'iy_yy', catLabel: 'i / í a y / ý' }
+            ],
+            ve_pe_be_me: [
+                { display: 'p_kný den', answer: 'pěkný den', choices: ['pěkný den', 'pjekný den'], hint: 'Po p píšeme vždy pě.', category: 've_pe_be_me', catLabel: 'bě/bje vě/vje pě mě/mně' },
+                { display: 'zapom_l úkol', answer: 'zapomněl úkol', choices: ['zapomněl úkol', 'zapoměl úkol'], hint: 'Od základu zapomenout píšeme mně.', category: 've_pe_be_me', catLabel: 'bě/bje vě/vje pě mě/mně' },
+                { display: 'b_žet rychle', answer: 'běžet rychle', choices: ['běžet rychle', 'bježet rychle'], hint: 'Slovo běžet má bě.', category: 've_pe_be_me', catLabel: 'bě/bje vě/vje pě mě/mně' },
+                { display: 'v_tší strom', answer: 'větší strom', choices: ['větší strom', 'vjetší strom'], hint: 'Větší píšeme s vě.', category: 've_pe_be_me', catLabel: 'bě/bje vě/vje pě mě/mně' }
+            ],
+            root: [
+                { display: 'lesní • zalesnit • lesík', answer: 'les', hint: 'Společný základ všech tří slov.', category: 'root', catLabel: 'Kořen slova' },
+                { display: 'voda • vodník • podvodní', answer: 'vod', hint: 'Společný kořen slov o vodě.', category: 'root', catLabel: 'Kořen slova' },
+                { display: 'horský • pohoří • horolezec', answer: 'hor', hint: 'Společný kořen slov spojených s horami.', category: 'root', catLabel: 'Kořen slova' },
+                { display: 'zpěv • zpěvák • zazpívat', answer: 'zpěv', hint: 'Základ slova pro zpívání.', category: 'root', catLabel: 'Kořen slova' }
+            ],
+            sz_vz: [
+                { display: '___létnout do výšky', answer: 'vzlétnout', hint: 'Předpona vz- u slovesa vzlétnout.', category: 'sz_vz', catLabel: 's / z / vz' },
+                { display: '___hasnout svíčku', answer: 'zhasnout', hint: 'Předpona z- u slovesa zhasnout.', category: 'sz_vz', catLabel: 's / z / vz' },
+                { display: '___balit batoh', answer: 'sbalit', hint: 'Předpona s- u slovesa sbalit.', category: 'sz_vz', catLabel: 's / z / vz' },
+                { display: 'vyjít ___ lesa', answer: 'z', hint: 'Odkud? Z koho/čeho? -> 2. pád s předložkou z.', category: 'sz_vz', catLabel: 's / z / vz' }
+            ]
+        };
+
+        /* =====================================================================
+           HERNÍ STAV, NAVIGACE WEBU A AUDIO SYNTÉZA
+           ===================================================================== */
+        const game = {
+            activeTab: 'game',
+            mode: 'classic',
+            category: 'phonetic',
+            theme: 'dark',
+            soundEnabled: true,
+            modeCoins: 0,
+            unlockedModes: [],
+            lives: 75,
+            gold: 180,
+            wave: 0,
+            maxWaves: 14,
+            streak: 0,
+            wordsSolved: 0,
+            popsCount: 0,
+            gameOver: false,
+            victory: false,
+            waveActive: false,
+            spawnQueue: [],
+            spawnTimer: 0,
+            bloons: [],
+            towers: [],
+            projectiles: [],
+            particles: [],
+            floatingTexts: [],
+            selectedTowerType: null,
+            selectedTowerId: null,
+            hoverPos: null,
+            currentWord: null,
+            wordQueue: [],
+            recentWords: [],
+            lastTime: 0,
+            fishingCorrectCounter: 0
+        };
+
+        let audioCtx = null;
+        function playTone(freq, duration = 0.09, type = 'sine', volume = 0.06) {
+            if (!game.soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    audioCtx = new AudioContextClass();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (_) {}
+        }
+
+        function switchWebTab(tab) {
+            game.activeTab = tab;
+            const gameSec = document.getElementById('section-game');
+            const rulesSec = document.getElementById('section-rules');
+            const quizSec = document.getElementById('section-quiz');
+
+            if (gameSec) gameSec.classList.toggle('hidden', tab !== 'game');
+            if (rulesSec) rulesSec.classList.toggle('hidden', tab !== 'rules');
+            if (quizSec) quizSec.classList.toggle('hidden', tab !== 'quiz');
+
+            const tabs = [
+                { id: 'game', btn: document.getElementById('nav-tab-game') },
+                { id: 'rules', btn: document.getElementById('nav-tab-rules') },
+                { id: 'quiz', btn: document.getElementById('nav-tab-quiz') }
+            ];
+
+            tabs.forEach(item => {
+                if (!item.btn) return;
+                const active = item.id === tab;
+                item.btn.className = active
+                    ? 'text-xs font-extrabold px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 cursor-pointer transition'
+                    : 'text-xs font-bold px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 cursor-pointer transition';
+            });
+
+            if (tab === 'game') {
+                resizeCanvas();
+                drawGame();
+            } else if (tab === 'quiz') {
+                renderQuizBank();
+            }
+        }
+
+        function renderQuizBank() {
+            const listEl = document.getElementById('quiz-bank-list');
+            if (!listEl) return;
+
+            const allItems = [];
+            Object.values(INITIAL_WORDS).forEach(arr => {
+                arr.forEach(item => allItems.push(item));
+            });
+
+            listEl.innerHTML = allItems.slice(0, 12).map(item => `
+                <div class="bg-slate-800/75 border border-white/10 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300">${item.catLabel}</span>
+                        <div class="font-display font-bold text-base text-amber-300 mt-1">${item.display}</div>
+                        <div class="text-xs text-slate-400 mt-0.5">${item.hint}</div>
+                    </div>
+                    <button
+                        type="button"
+                        onclick="practiceQuizItem(${JSON.stringify(item.category)}, ${JSON.stringify(item.display)})"
+                        class="btn-3d shrink-0 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer"
+                    >
+                        Procvičit
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function practiceQuizItem(category, displayText) {
+            game.category = category;
+            const selectEl = document.getElementById('category-select');
+            if (selectEl) selectEl.value = category;
+            updateDictationTitle();
+            refillWordQueue(true);
+            const allCats = Object.values(INITIAL_WORDS).flat();
+            const matched = allCats.find(x => x.display === displayText);
+            if (matched) {
+                game.wordQueue.unshift({ ...matched });
+            }
+            showNextWord();
+            switchWebTab('game');
+        }
+
+        function toggleSound() {
+            game.soundEnabled = !game.soundEnabled;
+            const btn = document.getElementById('btn-sound');
+            if (btn) btn.textContent = game.soundEnabled ? '🔊' : '🔇';
+        }
+
+        function toggleTheme() {
+            game.theme = game.theme === 'dark' ? 'light' : 'dark';
+            applyTheme();
+        }
+
+        function applyTheme() {
+            const isLight = game.theme === 'light';
+            document.body.classList.toggle('bg-slate-950', !isLight);
+            document.body.classList.toggle('text-slate-100', !isLight);
+            document.body.classList.toggle('bg-slate-100', isLight);
+            document.body.classList.toggle('text-slate-900', isLight);
+        }
+
+        function isModeUnlocked(modeId) {
+            if (modeId === 'classic') return true;
+            return game.unlockedModes.includes(modeId);
+        }
+
+        /* =====================================================================
+           OBCHOD A SEKCE OWNED
+           ===================================================================== */
+        function renderShopAndOwned() {
+            const coinsEl = document.getElementById('start-mode-coins');
+            if (coinsEl) coinsEl.textContent = `${game.modeCoins} 💰`;
+
+            const shopModes = ['fishing', 'miner', 'cafe_worker'].map(id => GAME_MODES[id]);
+            const shopGrid = document.getElementById('unlockable-modes-grid');
+            if (shopGrid) {
+                shopGrid.innerHTML = shopModes.map(mode => {
+                    const owned = isModeUnlocked(mode.id);
+                    const canAfford = game.modeCoins >= mode.unlockCost;
+                    return `
+                        <div class="bg-white border-2 ${owned ? 'border-emerald-300' : 'border-amber-200'} rounded-2xl p-3 flex flex-col justify-between gap-2 shadow-sm">
+                            <div>
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="font-display font-bold text-sm text-slate-900">${mode.label}</span>
+                                    <span class="text-[11px] font-black px-2 py-0.5 rounded-full ${owned ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">
+                                        ${owned ? 'OWNED' : `${mode.unlockCost} 💰`}
+                                    </span>
+                                </div>
+                                <p class="text-[11px] text-slate-600 mt-1">${mode.shortDesc}</p>
+                            </div>
+                            ${
+                                owned
+                                    ? `<button type="button" onclick="selectGameMode('${mode.id}')" class="w-full py-1.5 px-3 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">
+                                        ▶ Vybrat ${mode.label}
+                                      </button>`
+                                    : `<button type="button" onclick="buyUnlockableMode('${mode.id}')" ${!canAfford ? 'disabled' : ''} class="btn-3d w-full py-1.5 px-3 rounded-xl text-xs font-black bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-b-2 border-amber-700 cursor-pointer">
+                                        🛒 Koupit za ${mode.unlockCost} 💰
+                                      </button>`
+                            }
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const ownedGrid = document.getElementById('owned-modes-grid');
+            if (ownedGrid) {
+                const ownedModes = shopModes.filter(m => isModeUnlocked(m.id));
+                const bloonsTdSelected = game.mode === 'classic';
+                const bloonsTdCard = `
+                    <button
+                        type="button"
+                        onclick="selectGameMode('classic')"
+                        class="rounded-xl p-2.5 text-left transition cursor-pointer ${
+                            bloonsTdSelected
+                                ? 'border-4 border-emerald-500 bg-emerald-100 shadow-sm'
+                                : 'border-2 border-emerald-300 bg-white hover:bg-emerald-50'
+                        }"
+                    >
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="font-display font-bold text-xs text-emerald-950">🎈 Bloons TD</span>
+                            <span class="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-emerald-600 text-white">OWNED</span>
+                        </div>
+                        <div class="text-[10px] text-slate-600 mt-0.5 truncate">Obrana trasy před vlnami balónků.</div>
+                    </button>
+                `;
+
+                const boughtCards = ownedModes.map(mode => {
+                    const selected = game.mode === mode.id;
+                    return `
+                        <button
+                            type="button"
+                            onclick="selectGameMode('${mode.id}')"
+                            class="rounded-xl p-2.5 text-left transition cursor-pointer ${
+                                selected
+                                    ? 'border-4 border-emerald-500 bg-emerald-100 shadow-sm'
+                                    : 'border-2 border-emerald-300 bg-white hover:bg-emerald-50'
+                            }"
+                        >
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="font-display font-bold text-xs text-emerald-950 truncate">${mode.label}</span>
+                                <span class="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-emerald-600 text-white">OWNED</span>
+                            </div>
+                            <div class="text-[10px] text-slate-600 mt-0.5 truncate">${mode.shortDesc}</div>
+                        </button>
+                    `;
+                }).join('');
+
+                ownedGrid.innerHTML = bloonsTdCard + boughtCards;
+            }
+        }
+
+        function buyUnlockableMode(modeId) {
+            const mode = GAME_MODES[modeId];
+            if (!mode || !mode.unlockCost) return;
+            if (isModeUnlocked(modeId)) {
+                selectGameMode(modeId);
+                return;
+            }
+            if (game.modeCoins < mode.unlockCost) {
+                playTone(220, 0.14, 'sawtooth', 0.06);
+                return;
+            }
+            game.modeCoins -= mode.unlockCost;
+            game.unlockedModes.push(modeId);
+            game.mode = modeId;
+            playTone(680, 0.18, 'triangle', 0.08);
+            renderShopAndOwned();
+            updateHUD();
+        }
+
+        function claimFishingStarterPack() {
+            if (!game.unlockedModes.includes('fishing')) {
+                game.unlockedModes.push('fishing');
+            }
+            game.mode = 'fishing';
+            playTone(640, 0.15, 'triangle', 0.07);
+            renderShopAndOwned();
+            updateHUD();
+        }
+
+        function selectGameMode(modeId) {
+            if (!GAME_MODES[modeId]) return;
+            if (!isModeUnlocked(modeId)) return;
+            game.mode = modeId;
+            playTone(540, 0.08, 'sine', 0.05);
+            renderShopAndOwned();
+            updateHUD();
+        }
+
+        function selectStartCategory(cat) {
+            game.category = cat;
+            document.querySelectorAll('.start-cat-btn').forEach(btn => {
+                const active = btn.dataset.cat === cat;
+                btn.classList.toggle('border-4', active);
+                btn.classList.toggle('border-sky-500', active);
+                btn.classList.toggle('bg-sky-50', active);
+                btn.classList.toggle('border-2', !active);
+                btn.classList.toggle('border-slate-200', !active);
+                btn.classList.toggle('bg-slate-50', !active);
+            });
+            const selectEl = document.getElementById('category-select');
+            if (selectEl) selectEl.value = cat;
+            refillWordQueue(true);
+            showNextWord();
+        }
+
+        function changeCategoryFromSelect(cat) {
+            game.category = cat;
+            refillWordQueue(true);
+            showNextWord();
+            updateDictationTitle();
+        }
+
+        function updateDictationTitle() {
+            const titles = {
+                phonetic: 'Fonetický pravopis (p–b, t–d, s–z, v–f)',
+                u_uzke: 'ů / ú (výběr ů / ú)',
+                iy_yy: 'i / í a y / ý',
+                ve_pe_be_me: 'bě/bje vě/vje pě mě/mně',
+                root: 'Kořen slova',
+                sz_vz: 's / z / vz',
+                all: 'Všechny okruhy (mix)'
+            };
+            const el = document.getElementById('dictation-mode-title');
+            if (el) el.textContent = titles[game.category] || titles.phonetic;
+        }
+
+        /* =====================================================================
+           MODÁLNÍ OKNA A ŽIVOTNÍ CYKLUS HRY
+           ===================================================================== */
+        function openStartModal() {
+            renderShopAndOwned();
+            const modal = document.getElementById('modal-start');
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function openStartModalFromEnd() {
+            const endModal = document.getElementById('modal-end');
+            if (endModal) endModal.classList.add('hidden');
+            openStartModal();
+        }
+
+        function beginGame() {
+            const modal = document.getElementById('modal-start');
+            if (modal) modal.classList.add('hidden');
+            switchWebTab('game');
+            resetGameState(game.mode);
+        }
+
+        function restartGame() {
+            const endModal = document.getElementById('modal-end');
+            if (endModal) endModal.classList.add('hidden');
+            resetGameState(game.mode);
+        }
+
+        function resetGameState(modeId) {
+            const mode = GAME_MODES[modeId] || GAME_MODES.classic;
+            game.mode = mode.id;
+            game.lives = mode.lives;
+            game.gold = mode.startGold;
+            game.wave = 0;
+            game.maxWaves = mode.maxWaves;
+            game.streak = 0;
+            game.wordsSolved = 0;
+            game.popsCount = 0;
+            game.gameOver = false;
+            game.victory = false;
+            game.waveActive = false;
+            game.spawnQueue = [];
+            game.spawnTimer = 0;
+            game.bloons = [];
+            game.towers = [];
+            game.projectiles = [];
+            game.particles = [];
+            game.floatingTexts = [];
+            game.selectedTowerType = null;
+            game.selectedTowerId = null;
+            game.recentWords = [];
+            game.fishingCorrectCounter = 0;
+
+            closeUpgradePanel();
+            cancelPlacement();
+            updateDictationTitle();
+            renderTowerShop();
+            refillWordQueue(true);
+            showNextWord();
+            renderRecentWords();
+            updateHUD();
+            resizeCanvas();
+
+            const input = document.getElementById('answer-input');
+            if (input) {
+                input.value = '';
+                input.focus();
+            }
+        }
+
+        /* =====================================================================
+           PRAVOPISNÉ ÚLOHY (AUTOMATICKÝ VÝBĚR VS. PSÁNÍ)
+           ===================================================================== */
+        function shouldUseChoiceMode(item) {
+            if (!item) return false;
+            const choiceCats = ['u_uzke', 'iy_yy', 've_pe_be_me'];
+            if (choiceCats.includes(item.category)) return true;
+            if (Array.isArray(item.choices) && item.choices.length > 0 && game.category !== 'phonetic' && game.category !== 'root' && game.category !== 'sz_vz') {
+                return true;
+            }
+            return false;
+        }
+
+        function generateSyntheticWord(cat) {
+            const pools = {
+                phonetic: [
+                    { display: '[přes most]', answer: 'přes most', hint: 'Předložka přes se píše s s.', category: 'phonetic', catLabel: 'Fonetický pravopis' },
+                    { display: '[z lesa]', answer: 'z lesa', hint: 'Odkud? Z lesa (2. pád).', category: 'phonetic', catLabel: 'Fonetický pravopis' },
+                    { display: '[hlep]', answer: 'chléb', hint: 'Na konci b, vyslovuje se nezněle [p].', category: 'phonetic', catLabel: 'Fonetický pravopis' }
+                ],
+                u_uzke: [
+                    { display: 'p_da • k_ň', answer: 'půda • kůň', choices: ['půda • kůň', 'púda • kúň'], hint: 'Uvnitř slova po souhlásce píšeme ů.', category: 'u_uzke', catLabel: 'ů / ú' },
+                    { display: '_zemí • _terý', answer: 'území • úterý', choices: ['území • úterý', 'ůzemí • ůterý'], hint: 'Na začátku slova píšeme ú.', category: 'u_uzke', catLabel: 'ů / ú' }
+                ],
+                iy_yy: [
+                    { display: 'slyš_t hudbu', answer: 'slyšet hudbu', choices: ['slyšet hudbu', 'slišet hudbu'], hint: 'Slovo slyšet má tvrdé y.', category: 'iy_yy', catLabel: 'i / í a y / ý' },
+                    { display: 'č_stý stůl', answer: 'čistý stůl', choices: ['čistý stůl', 'čystý stůl'], hint: 'Po č píšeme měkké i.', category: 'iy_yy', catLabel: 'i / í a y / ý' }
+                ],
+                ve_pe_be_me: [
+                    { display: 'obj_kt na stole', answer: 'objekt na stole', choices: ['objekt na stole', 'oběkt na stole'], hint: 'V přejatém slově objekt píšeme bje.', category: 've_pe_be_me', catLabel: 'bě/bje vě/vje pě mě/mně' },
+                    { display: 'p_šina v lese', answer: 'pěšina v lese', choices: ['pěšina v lese', 'pješina v lese'], hint: 'Po p píšeme vždy pě.', category: 've_pe_be_me', catLabel: 'bě/bje vě/vje pě mě/mně' }
+                ],
+                root: [
+                    { display: 'dům • domovní • domeček', answer: 'dom', hint: 'Společný kořen slova dům.', category: 'root', catLabel: 'Kořen slova' },
+                    { display: 'květ • květina • rozkvést', answer: 'květ', hint: 'Společný kořen slov o květech.', category: 'root', catLabel: 'Kořen slova' }
+                ],
+                sz_vz: [
+                    { display: '___vednout ruku', answer: 'zvednout', hint: 'Předpona z- u slovesa zvednout.', category: 'sz_vz', catLabel: 's / z / vz' },
+                    { display: '___pojit dílky', answer: 'spojit', hint: 'Předpona s- u slovesa spojit.', category: 'sz_vz', catLabel: 's / z / vz' }
+                ]
+            };
+            const effectiveCat = cat === 'all'
+                ? ['phonetic', 'u_uzke', 'iy_yy', 've_pe_be_me', 'root', 'sz_vz'][Math.floor(Math.random() * 6)]
+                : cat;
+            const list = pools[effectiveCat] || pools.phonetic;
+            return { ...list[Math.floor(Math.random() * list.length)] };
+        }
+
+        function refillWordQueue(clearExisting = false) {
+            if (clearExisting) game.wordQueue = [];
+            const sourceCategories = game.category === 'all'
+                ? ['phonetic', 'u_uzke', 'iy_yy', 've_pe_be_me', 'root', 'sz_vz']
+                : [game.category];
+
+            while (game.wordQueue.length < 8) {
+                const pickCat = sourceCategories[Math.floor(Math.random() * sourceCategories.length)];
+                const baseList = INITIAL_WORDS[pickCat] || INITIAL_WORDS.phonetic;
+                const item = Math.random() < 0.45
+                    ? generateSyntheticWord(pickCat)
+                    : { ...baseList[Math.floor(Math.random() * baseList.length)] };
+                game.wordQueue.push(item);
+            }
+            const statusPill = document.getElementById('ai-status-pill');
+            if (statusPill) statusPill.textContent = `🤖 Fronta: ${game.wordQueue.length} úloh`;
+        }
+
+        function showNextWord() {
+            if (game.wordQueue.length < 4) refillWordQueue(false);
+            const item = game.wordQueue.shift() || generateSyntheticWord(game.category);
+            game.currentWord = item;
+
+            const pill = document.getElementById('word-category-pill');
+            const prompt = document.getElementById('word-prompt');
+            const display = document.getElementById('word-display');
+            const hint = document.getElementById('word-hint');
+            const form = document.getElementById('typing-form');
+            const choicesDiv = document.getElementById('choices-container');
+            const input = document.getElementById('answer-input');
+
+            if (pill) pill.textContent = item.catLabel || 'Pravopis';
+            if (display) display.textContent = item.display;
+            if (hint) hint.textContent = `Nápověda: ${item.hint}`;
+
+            const useChoices = shouldUseChoiceMode(item);
+            if (useChoices && Array.isArray(item.choices) && item.choices.length >= 2) {
+                if (prompt) prompt.textContent = 'Vyber správnou pravopisnou možnost:';
+                if (form) form.classList.add('hidden');
+                if (choicesDiv) {
+                    choicesDiv.classList.remove('hidden');
+                    choicesDiv.classList.add('grid');
+                    const shuffled = [...item.choices].sort(() => Math.random() - 0.5);
+                    choicesDiv.innerHTML = shuffled.map(choice => `
+                        <button
+                            type="button"
+                            onclick="submitAnswer(${JSON.stringify(choice)})"
+                            class="btn-3d bg-slate-800 hover:bg-emerald-500/20 border-2 border-white/15 hover:border-emerald-400 text-white font-extrabold text-sm py-3 px-4 rounded-2xl cursor-pointer text-center"
+                        >
+                            ${choice}
+                        </button>
+                    `).join('');
+                }
+            } else {
+                if (prompt) prompt.textContent = item.category === 'root'
+                    ? 'Napiš společný kořen slova:'
+                    : 'Napiš správný spisovný zápis:';
+                if (form) form.classList.remove('hidden');
+                if (choicesDiv) {
+                    choicesDiv.classList.add('hidden');
+                    choicesDiv.classList.remove('grid');
+                    choicesDiv.innerHTML = '';
+                }
+                if (input) {
+                    input.value = '';
+                    input.focus();
+                }
+            }
+        }
+
+        function handleTypingSubmit(event) {
+            event.preventDefault();
+            const input = document.getElementById('answer-input');
+            if (!input) return;
+            submitAnswer(input.value);
+        }
+
+        function normalizeAnswer(str) {
+            return String(str || '')
+                .trim()
+                .toLowerCase()
+                .replace(/\s+/g, ' ');
+        }
+
+        function submitAnswer(rawAnswer) {
+            if (game.gameOver || game.victory || !game.currentWord) return;
+            const cleanUser = normalizeAnswer(rawAnswer);
+            const cleanCorrect = normalizeAnswer(game.currentWord.answer);
+            const feedback = document.getElementById('typing-feedback');
+
+            if (!cleanUser) {
+                if (feedback) feedback.textContent = '⚠️ Nejprve napiš nebo vyber odpověď.';
+                return;
+            }
+
+            if (cleanUser === cleanCorrect) {
+                game.streak += 1;
+                game.wordsSolved += 1;
+                game.popsCount += 1;
+
+                const modeSpec = GAME_MODES[game.mode] || GAME_MODES.classic;
+                const comboMult = Math.min(2.5, 1 + (game.streak - 1) * 0.12);
+                let goldGain = Math.round((22 + Math.min(20, game.streak * 2)) * modeSpec.goldRewardMultiplier * comboMult);
+
+                if (game.mode === 'fishing') {
+                    game.fishingCorrectCounter += 1;
+                    if (game.fishingCorrectCounter % 3 === 0) {
+                        goldGain += 35;
+                    }
+                }
+
+                game.gold += goldGain;
+                playTone(620, 0.11, 'triangle', 0.07);
+                triggerSuperVolley();
+
+                if (feedback) {
+                    feedback.innerHTML = `✅ Správně! <strong class="text-amber-300 ml-1">+${goldGain} 🪙</strong> a ⚡ <strong class="text-emerald-300">SUPER SALVA</strong> všech věží!`;
+                }
+
+                game.recentWords.unshift(game.currentWord.answer);
+                if (game.recentWords.length > 6) game.recentWords.pop();
+                renderRecentWords();
+                updateHUD();
+                showNextWord();
+            } else {
+                game.streak = 0;
+                const modeSpec = GAME_MODES[game.mode] || GAME_MODES.classic;
+                game.gold = Math.max(0, game.gold - modeSpec.penaltyGold);
+                playTone(210, 0.16, 'sawtooth', 0.06);
+                if (feedback) {
+                    feedback.innerHTML = `❌ Správně je <strong class="text-emerald-300">${game.currentWord.answer}</strong> (${game.currentWord.hint}) • Pokuta <strong class="text-rose-300">-${modeSpec.penaltyGold} 🪙</strong>`;
+                }
+                updateHUD();
+            }
+        }
+
+        function renderRecentWords() {
+            const list = document.getElementById('recent-words-list');
+            if (!list) return;
+            if (game.recentWords.length === 0) {
+                list.innerHTML = '<span class="text-xs text-slate-500">Zatím žádné vyřešené slovo</span>';
+                return;
+            }
+            list.innerHTML = game.recentWords.map(w => `
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
+                    ${w}
+                </span>
+            `).join('');
+        }
+
+        /* =====================================================================
+           VĚŽE, VLNY BALÓNKŮ A PLÁTNO
+           ===================================================================== */
+        function getTowerCost(typeKey, level = 1) {
+            const base = TOWER_TYPES[typeKey];
+            if (!base) return 999;
+            const modeSpec = GAME_MODES[game.mode] || GAME_MODES.classic;
+            const raw = base.cost * modeSpec.costMultiplier * Math.pow(1.45, level - 1);
+            return Math.round(raw);
+        }
+
+        function renderTowerShop() {
+            const grid = document.getElementById('tower-shop-grid');
+            if (!grid) return;
+
+            grid.innerHTML = Object.values(TOWER_TYPES).map(t => {
+                const cost = getTowerCost(t.id, 1);
+                const canAfford = game.gold >= cost;
+                const selected = game.selectedTowerType === t.id;
+                return `
+                    <button
+                        type="button"
+                        onclick="selectTowerForPlacement('${t.id}')"
+                        class="btn-3d rounded-2xl p-2.5 text-left border-2 transition cursor-pointer ${
+                            selected
+                                ? 'bg-amber-400/20 border-amber-300'
+                                : 'bg-slate-800/90 hover:bg-slate-800 border-white/10'
+                        }"
+                    >
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-lg">${t.icon}</span>
+                            <span class="text-[11px] font-black px-2 py-0.5 rounded-full ${canAfford ? 'bg-amber-400/20 text-amber-300' : 'bg-rose-500/20 text-rose-300'}">
+                                ${cost} 🪙
+                            </span>
+                        </div>
+                        <div class="font-bold text-xs text-white mt-1 truncate">${t.keyNum}. ${t.name}</div>
+                        <div class="text-[10px] text-slate-400 truncate">${t.desc}</div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectTowerForPlacement(typeKey) {
+            if (!TOWER_TYPES[typeKey]) return;
+            game.selectedTowerId = null;
+            closeUpgradePanel();
+            game.selectedTowerType = game.selectedTowerType === typeKey ? null : typeKey;
+            updatePlacementBanner();
+            renderTowerShop();
+        }
+
+        function cancelPlacement() {
+            game.selectedTowerType = null;
+            updatePlacementBanner();
+            renderTowerShop();
+        }
+
+        function updatePlacementBanner() {
+            const bannerText = document.getElementById('placement-status-text');
+            const cancelBtn = document.getElementById('btn-cancel-place');
+            if (!bannerText) return;
+
+            if (game.selectedTowerType) {
+                const spec = TOWER_TYPES[game.selectedTowerType];
+                const cost = getTowerCost(spec.id, 1);
+                bannerText.innerHTML = `🎯 Stavění: <strong class="text-amber-300">${spec.name}</strong> (${cost} 🪙) — klikni na trávník mimo cestu.`;
+                if (cancelBtn) cancelBtn.classList.remove('hidden');
+            } else {
+                bannerText.innerHTML = 'Vyber věž dole (klávesy <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-amber-300">1–6</kbd>) a kliknutím ji postav mimo cestu.';
+                if (cancelBtn) cancelBtn.classList.add('hidden');
+            }
+        }
+
+        function getPathPointsPx(width, height) {
+            return PATH_WAYPOINTS.map(p => ({ x: p.x * width, y: p.y * height }));
+        }
+
+        function distanceToSegment(px, py, ax, ay, bx, by) {
+            const dx = bx - ax;
+            const dy = by - ay;
+            const lenSq = dx * dx + dy * dy;
+            if (lenSq === 0) return Math.hypot(px - ax, py - ay);
+            const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+            const projX = ax + t * dx;
+            const projY = ay + t * dy;
+            return Math.hypot(px - projX, py - projY);
+        }
+
+        function canPlaceTowerAt(x, y, width, height) {
+            if (x < 28 || y < 58 || x > width - 28 || y > height - 28) return false;
+            const pts = getPathPointsPx(width, height);
+            for (let i = 0; i < pts.length - 1; i++) {
+                if (distanceToSegment(x, y, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y) < 38) {
+                    return false;
+                }
+            }
+            for (const tower of game.towers) {
+                if (Math.hypot(x - tower.x, y - tower.y) < 36) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function handleCanvasClick(event) {
+            if (game.gameOver || game.victory) return;
+            const canvas = document.getElementById('game-canvas');
+            if (!canvas) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = ((event.clientX - rect.left) / rect.width) * canvas.width;
+            const y = ((event.clientY - rect.top) / rect.height) * canvas.height;
+
+            if (game.selectedTowerType) {
+                const cost = getTowerCost(game.selectedTowerType, 1);
+                if (game.gold < cost) {
+                    playTone(210, 0.12, 'sawtooth', 0.05);
+                    return;
+                }
+                if (!canPlaceTowerAt(x, y, canvas.width, canvas.height)) {
+                    playTone(230, 0.1, 'sawtooth', 0.04);
+                    return;
+                }
+                const spec = TOWER_TYPES[game.selectedTowerType];
+                game.gold -= cost;
+                game.towers.push({
+                    id: Date.now() + Math.random(),
+                    type: spec.id,
+                    x,
+                    y,
+                    level: 1,
+                    totalInvested: cost,
+                    cooldown: 0,
+                    slowTimer: 0
+                });
+                playTone(520, 0.1, 'triangle', 0.06);
+                spawnParticles(x, y, spec.color, 10);
+                game.selectedTowerType = null;
+                updatePlacementBanner();
+                renderTowerShop();
+                updateHUD();
+                return;
+            }
+
+            const clickedTower = game.towers.find(t => Math.hypot(x - t.x, y - t.y) <= 24);
+            if (clickedTower) {
+                game.selectedTowerId = clickedTower.id;
+                openUpgradePanel(clickedTower);
+            } else {
+                game.selectedTowerId = null;
+                closeUpgradePanel();
+            }
+        }
+
+        function openUpgradePanel(tower) {
+            const spec = TOWER_TYPES[tower.type];
+            if (!spec) return;
+            const panel = document.getElementById('tower-upgrade-panel');
+            if (!panel) return;
+
+            const upgCost = getTowerCost(tower.type, tower.level + 1);
+            const refund = Math.round(tower.totalInvested * 0.7);
+            const dmg = spec.damage + (tower.level - 1);
+            const rng = Math.round(spec.range * (1 + (tower.level - 1) * 0.1));
+
+            document.getElementById('upg-tower-icon').textContent = spec.icon;
+            document.getElementById('upg-tower-name').textContent = spec.name;
+            document.getElementById('upg-tower-level').textContent = `Úr. ${tower.level}`;
+            document.getElementById('upg-tower-stats').textContent = `Síla ${dmg} • Dostřel ${rng}`;
+            document.getElementById('upg-cost').textContent = upgCost;
+            document.getElementById('sell-refund').textContent = refund;
+
+            const upgBtn = document.getElementById('btn-upgrade-tower');
+            if (upgBtn) upgBtn.disabled = game.gold < upgCost || tower.level >= 5;
+
+            panel.classList.remove('hidden');
+        }
+
+        function closeUpgradePanel() {
+            const panel = document.getElementById('tower-upgrade-panel');
+            if (panel) panel.classList.add('hidden');
+        }
+
+        function upgradeSelectedTower() {
+            const tower = game.towers.find(t => t.id === game.selectedTowerId);
+            if (!tower || tower.level >= 5) return;
+            const cost = getTowerCost(tower.type, tower.level + 1);
+            if (game.gold < cost) return;
+            game.gold -= cost;
+            tower.level += 1;
+            tower.totalInvested += cost;
+            playTone(720, 0.13, 'triangle', 0.07);
+            spawnParticles(tower.x, tower.y, '#facc15', 14);
+            openUpgradePanel(tower);
+            renderTowerShop();
+            updateHUD();
+        }
+
+        function sellSelectedTower() {
+            const idx = game.towers.findIndex(t => t.id === game.selectedTowerId);
+            if (idx === -1) return;
+            const tower = game.towers[idx];
+            const refund = Math.round(tower.totalInvested * 0.7);
+            game.gold += refund;
+            game.towers.splice(idx, 1);
+            game.selectedTowerId = null;
+            playTone(420, 0.1, 'sine', 0.06);
+            closeUpgradePanel();
+            renderTowerShop();
+            updateHUD();
+        }
+
+        function startNextWave() {
+            if (game.gameOver || game.victory) return;
+            if (game.waveActive || game.spawnQueue.length > 0) return;
+            if (game.wave >= game.maxWaves) {
+                finishGame(true);
+                return;
+            }
+
+            game.wave += 1;
+            game.waveActive = true;
+            const modeSpec = GAME_MODES[game.mode] || GAME_MODES.classic;
+            const count = 6 + game.wave * 2;
+            const maxLayer = Math.min(BLOON_LAYERS.length - 1, Math.floor((game.wave - 1) / 2));
+
+            game.spawnQueue = [];
+            for (let i = 0; i < count; i++) {
+                const layerIdx = Math.max(0, Math.min(maxLayer, Math.floor(Math.random() * (maxLayer + 1))));
+                const layer = BLOON_LAYERS[layerIdx];
+                const scaledHp = Math.max(1, Math.round(layer.hp * modeSpec.hpMultiplier));
+                game.spawnQueue.push({
+                    layerIdx,
+                    hp: scaledHp,
+                    maxHp: scaledHp,
+                    speed: layer.speed * modeSpec.speedMultiplier,
+                    radius: layer.radius,
+                    fill: layer.fill,
+                    stroke: layer.stroke,
+                    reward: Math.max(2, Math.round(layer.reward * modeSpec.goldRewardMultiplier)),
+                    waypointIndex: 0,
+                    x: 0,
+                    y: 0,
+                    slowTimer: 0
+                });
+            }
+
+            const canvas = document.getElementById('game-canvas');
+            if (canvas) {
+                const pts = getPathPointsPx(canvas.width, canvas.height);
+                game.spawnQueue.forEach(b => {
+                    b.x = pts[0].x;
+                    b.y = pts[0].y;
+                });
+            }
+
+            game.spawnTimer = 0.2;
+            playTone(460, 0.12, 'triangle', 0.06);
+            updateHUD();
+        }
+
+        function triggerSuperVolley() {
+            if (game.towers.length === 0 || game.bloons.length === 0) return;
+            for (const tower of game.towers) {
+                const target = game.bloons[0];
+                if (!target) break;
+                const spec = TOWER_TYPES[tower.type];
+                game.projectiles.push({
+                    x: tower.x,
+                    y: tower.y,
+                    targetId: target.id,
+                    speed: 520,
+                    damage: (spec ? spec.damage : 1) + tower.level,
+                    color: spec ? spec.color : '#facc15',
+                    splashRadius: spec && spec.splashRadius ? spec.splashRadius : 0,
+                    slowFactor: spec && spec.slowFactor ? spec.slowFactor : 0
+                });
+            }
+        }
+
+        function spawnParticles(x, y, color, count = 8) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+                const spd = 40 + Math.random() * 90;
+                game.particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd,
+                    life: 0.35 + Math.random() * 0.2,
+                    maxLife: 0.55,
+                    color
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color = '#fde047') {
+            game.floatingTexts.push({ x, y, text, color, life: 0.85 });
+        }
+
+        function damageBloon(bloon, dmg, slowFactor = 0, splashRadius = 0) {
+            if (!bloon || bloon.dead) return;
+            if (slowFactor > 0) {
+                bloon.slowTimer = Math.max(bloon.slowTimer, 1.8);
+            }
+            bloon.hp -= dmg;
+            spawnParticles(bloon.x, bloon.y, bloon.fill, 5);
+
+            if (splashRadius > 0) {
+                for (const other of game.bloons) {
+                    if (other !== bloon && !other.dead && Math.hypot(other.x - bloon.x, other.y - bloon.y) <= splashRadius) {
+                        other.hp -= Math.max(1, Math.floor(dmg * 0.6));
+                    }
+                }
+            }
+
+            if (bloon.hp <= 0) {
+                bloon.dead = true;
+                game.popsCount += 1;
+                game.gold += bloon.reward;
+                addFloatingText(bloon.x, bloon.y - 8, `+${bloon.reward} 🪙`);
+            }
+        }
+
+        function updateSimulation(dt) {
+            if (game.gameOver || game.victory) return;
+            const canvas = document.getElementById('game-canvas');
+            if (!canvas) return;
+            const pts = getPathPointsPx(canvas.width, canvas.height);
+
+            if (game.spawnQueue.length > 0) {
+                game.spawnTimer -= dt;
+                if (game.spawnTimer <= 0) {
+                    const nextBloon = game.spawnQueue.shift();
+                    nextBloon.id = Date.now() + Math.random();
+                    nextBloon.x = pts[0].x;
+                    nextBloon.y = pts[0].y;
+                    game.bloons.push(nextBloon);
+                    game.spawnTimer = Math.max(0.28, 0.72 - game.wave * 0.025);
+                }
+            }
+
+            for (const b of game.bloons) {
+                if (b.dead) continue;
+                if (b.slowTimer > 0) b.slowTimer = Math.max(0, b.slowTimer - dt);
+                const targetPt = pts[b.waypointIndex + 1];
+                if (!targetPt) {
+                    b.dead = true;
+                    game.lives -= 1;
+                    playTone(170, 0.18, 'sawtooth', 0.07);
+                    if (game.lives <= 0) {
+                        game.lives = 0;
+                        finishGame(false);
+                        return;
+                    }
+                    continue;
+                }
+                const dx = targetPt.x - b.x;
+                const dy = targetPt.y - b.y;
+                const dist = Math.hypot(dx, dy);
+                const effectiveSpeed = b.speed * (b.slowTimer > 0 ? 0.55 : 1);
+                const step = effectiveSpeed * dt;
+                if (dist <= step) {
+                    b.x = targetPt.x;
+                    b.y = targetPt.y;
+                    b.waypointIndex += 1;
+                } else {
+                    b.x += (dx / dist) * step;
+                    b.y += (dy / dist) * step;
+                }
+            }
+            game.bloons = game.bloons.filter(b => !b.dead);
+
+            for (const tower of game.towers) {
+                tower.cooldown -= dt;
+                if (tower.cooldown > 0) continue;
+                const spec = TOWER_TYPES[tower.type];
+                if (!spec) continue;
+                const range = spec.range * (1 + (tower.level - 1) * 0.1);
+                const target = game.bloons.find(b => !b.dead && Math.hypot(b.x - tower.x, b.y - tower.y) <= range);
+                if (target) {
+                    const modeSpec = GAME_MODES[game.mode] || GAME_MODES.classic;
+                    const rateMult = modeSpec.fastTowers ? 0.72 : 1;
+                    tower.cooldown = Math.max(0.2, spec.fireRate * rateMult * Math.pow(0.92, tower.level - 1));
+                    game.projectiles.push({
+                        x: tower.x,
+                        y: tower.y,
+                        targetId: target.id,
+                        speed: 440,
+                        damage: spec.damage + (tower.level - 1),
+                        color: spec.color,
+                        splashRadius: spec.splashRadius || 0,
+                        slowFactor: spec.slowFactor || 0
+                    });
+                }
+            }
+
+            for (const p of game.projectiles) {
+                const target = game.bloons.find(b => b.id === p.targetId && !b.dead) || game.bloons[0];
+                if (!target) {
+                    p.done = true;
+                    continue;
+                }
+                const dx = target.x - p.x;
+                const dy = target.y - p.y;
+                const dist = Math.hypot(dx, dy);
+                const step = p.speed * dt;
+                if (dist <= step + target.radius) {
+                    damageBloon(target, p.damage, p.slowFactor, p.splashRadius);
+                    p.done = true;
+                } else {
+                    p.x += (dx / dist) * step;
+                    p.y += (dy / dist) * step;
+                }
+            }
+            game.projectiles = game.projectiles.filter(p => !p.done);
+
+            for (const pt of game.particles) {
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+            }
+            game.particles = game.particles.filter(pt => pt.life > 0);
+
+            for (const ft of game.floatingTexts) {
+                ft.y -= 28 * dt;
+                ft.life -= dt;
+            }
+            game.floatingTexts = game.floatingTexts.filter(ft => ft.life > 0);
+
+            if (game.waveActive && game.spawnQueue.length === 0 && game.bloons.length === 0) {
+                game.waveActive = false;
+                if (game.wave >= game.maxWaves) {
+                    finishGame(true);
+                    return;
+                }
+            }
+
+            updateHUD();
+        }
+
+        function finishGame(isVictory) {
+            if (game.gameOver || game.victory) return;
+            game.victory = Boolean(isVictory);
+            game.gameOver = !isVictory;
+
+            const modeSpec = GAME_MODES[game.mode] || GAME_MODES.classic;
+            const rewardEl = document.getElementById('end-win-reward');
+
+            if (isVictory) {
+                const earned = modeSpec.winRewardCoins || 110;
+                game.modeCoins += earned;
+                playTone(760, 0.22, 'triangle', 0.08);
+                if (rewardEl) {
+                    rewardEl.classList.remove('hidden');
+                    document.getElementById('end-coins-earned').textContent = `+${earned} 💰`;
+                    document.getElementById('end-coins-total').textContent = `${game.modeCoins} 💰`;
+                }
+                document.getElementById('end-emoji').textContent = '🏆';
+                document.getElementById('end-title').textContent = 'Vítězství!';
+                document.getElementById('end-subtitle').textContent = `Dokončil jsi režim ${modeSpec.label} a získal mince na nové profese.`;
+            } else {
+                playTone(180, 0.26, 'sawtooth', 0.08);
+                if (rewardEl) rewardEl.classList.add('hidden');
+                document.getElementById('end-emoji').textContent = '💥';
+                document.getElementById('end-title').textContent = 'Konec hry';
+                document.getElementById('end-subtitle').textContent = 'Balónky prorazily obranu. Zkus to znovu nebo vylepši pravopisné kombo!';
+            }
+
+            document.getElementById('end-wave').textContent = String(game.wave);
+            document.getElementById('end-words').textContent = String(game.wordsSolved);
+            document.getElementById('end-pops').textContent = String(game.popsCount);
+
+            const modal = document.getElementById('modal-end');
+            if (modal) modal.classList.remove('hidden');
+            updateHUD();
+        }
+
+        function drawGame() {
+            const canvas = document.getElementById('game-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            if (game.mode === 'fishing') {
+                const seaGrad = ctx.createLinearGradient(0, 0, 0, h);
+                seaGrad.addColorStop(0, '#0369a1');
+                seaGrad.addColorStop(1, '#082f49');
+                ctx.fillStyle = seaGrad;
+                ctx.fillRect(0, 0, w, h);
+
+                ctx.fillStyle = 'rgba(255,255,255,0.16)';
+                ctx.font = 'bold 20px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('🎣 FISHER — Lov ryb a pravopisná návnada', w * 0.5, 42);
+
+                const fishColors = ['#fb923c', '#facc15', '#38bdf8', '#4ade80'];
+                const t = performance.now() * 0.0015;
+                for (let i = 0; i < 6; i++) {
+                    const fx = ((t * (55 + i * 14) + i * 150) % Math.max(200, w - 80)) + 40;
+                    const fy = h * 0.35 + ((i * 53) % Math.max(80, h * 0.45)) + Math.sin(t * 2 + i) * 10;
+                    ctx.fillStyle = fishColors[i % fishColors.length];
+                    ctx.beginPath();
+                    ctx.ellipse(fx, fy, 20, 11, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.font = '14px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('🐟', fx, fy + 1);
+                }
+                return;
+            }
+
+            if (game.mode === 'miner') {
+                const mineGrad = ctx.createLinearGradient(0, 0, 0, h);
+                mineGrad.addColorStop(0, '#27272a');
+                mineGrad.addColorStop(1, '#09090b');
+                ctx.fillStyle = mineGrad;
+                ctx.fillRect(0, 0, w, h);
+
+                ctx.fillStyle = 'rgba(250,204,21,0.25)';
+                ctx.font = 'bold 20px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('⛏️ MINER — Hlubinný důl a těžba krystalů', w * 0.5, 42);
+
+                const gems = ['💎', '🪙', '🪨', '✨'];
+                for (let i = 0; i < 8; i++) {
+                    const gx = w * 0.16 + ((i % 4) * (w * 0.22));
+                    const gy = i < 4 ? h * 0.42 : h * 0.68;
+                    ctx.fillStyle = '#18181b';
+                    ctx.beginPath();
+                    ctx.arc(gx, gy, 24, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.font = '20px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(gems[i % gems.length], gx, gy + 2);
+                }
+                return;
+            }
+
+            if (game.mode === 'cafe_worker') {
+                const cafeGrad = ctx.createLinearGradient(0, 0, 0, h);
+                cafeGrad.addColorStop(0, '#451a03');
+                cafeGrad.addColorStop(1, '#1c1917');
+                ctx.fillStyle = cafeGrad;
+                ctx.fillRect(0, 0, w, h);
+
+                ctx.fillStyle = 'rgba(253,230,138,0.26)';
+                ctx.font = 'bold 20px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('☕ CAFÉ WORKER — Kavárna a obsluha hostů', w * 0.5, 42);
+
+                const orders = ['☕', '🥐', '🍰', '🧁'];
+                for (let i = 0; i < 6; i++) {
+                    const cx = w * 0.2 + ((i % 3) * (w * 0.3));
+                    const cy = i < 3 ? h * 0.42 : h * 0.68;
+                    ctx.fillStyle = '#292524';
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.font = '20px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(orders[i % orders.length], cx, cy + 2);
+                }
+                return;
+            }
+
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+            bgGrad.addColorStop(0, '#064e3b');
+            bgGrad.addColorStop(1, '#022c22');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            const pts = getPathPointsPx(w, h);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 44;
+            ctx.beginPath();
+            pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+            ctx.stroke();
+
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 34;
+            ctx.beginPath();
+            pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+            ctx.stroke();
+
+            if (game.selectedTowerType && game.hoverPos) {
+                const spec = TOWER_TYPES[game.selectedTowerType];
+                const ok = canPlaceTowerAt(game.hoverPos.x, game.hoverPos.y, w, h);
+                ctx.fillStyle = ok ? 'rgba(56, 189, 248, 0.16)' : 'rgba(244, 63, 94, 0.18)';
+                ctx.strokeStyle = ok ? '#38bdf8' : '#f43f5e';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(game.hoverPos.x, game.hoverPos.y, spec ? spec.range : 120, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            for (const tower of game.towers) {
+                const spec = TOWER_TYPES[tower.type];
+                if (!spec) continue;
+                if (tower.id === game.selectedTowerId) {
+                    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(tower.x, tower.y, spec.range * (1 + (tower.level - 1) * 0.1), 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                ctx.fillStyle = '#0f172a';
+                ctx.strokeStyle = spec.color;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(tower.x, tower.y, 18, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.font = '16px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(spec.icon, tower.x, tower.y + 1);
+            }
+
+            for (const b of game.bloons) {
+                ctx.fillStyle = b.fill;
+                ctx.strokeStyle = b.stroke;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 10px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(String(b.hp), b.x, b.y);
+            }
+
+            for (const p of game.projectiles) {
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            for (const pt of game.particles) {
+                ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+
+            for (const ft of game.floatingTexts) {
+                ctx.fillStyle = ft.color;
+                ctx.font = 'bold 13px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(ft.text, ft.x, ft.y);
+            }
+        }
+
+        function updateHUD() {
+            const modeSpec = GAME_MODES[game.mode] || GAME_MODES.classic;
+            const badge = document.getElementById('hud-mode-badge');
+            if (badge) badge.textContent = modeSpec.label;
+
+            document.getElementById('hud-lives').textContent = String(game.lives);
+            document.getElementById('hud-gold').textContent = String(game.gold);
+            document.getElementById('hud-mode-coins').textContent = String(game.modeCoins);
+            document.getElementById('hud-wave').textContent = String(game.wave);
+            document.getElementById('hud-max-wave').textContent = String(game.maxWaves);
+            document.getElementById('hud-streak').textContent = `${game.streak}x`;
+            document.getElementById('hud-bloon-count').textContent = String(game.bloons.length + game.spawnQueue.length);
+            document.getElementById('hud-tower-count').textContent = String(game.towers.length);
+
+            const waveBtn = document.getElementById('btn-next-wave');
+            if (waveBtn) {
+                if (game.waveActive || game.spawnQueue.length > 0) {
+                    waveBtn.disabled = true;
+                    waveBtn.textContent = `🌊 Vlna ${game.wave} běží...`;
+                } else {
+                    waveBtn.disabled = false;
+                    waveBtn.textContent = `▶ Spustit ${game.wave + 1}. vlnu`;
+                }
+            }
+
+            const comboChip = document.getElementById('canvas-combo-chip');
+            const comboMultEl = document.getElementById('hud-combo-mult');
+            if (comboChip && comboMultEl) {
+                if (game.streak >= 2) {
+                    comboChip.classList.remove('hidden');
+                    comboMultEl.textContent = `${Math.min(2.5, 1 + (game.streak - 1) * 0.12).toFixed(1)}x`;
+                } else {
+                    comboChip.classList.add('hidden');
+                }
+            }
+
+            renderTowerShop();
+        }
+
+        function resizeCanvas() {
+            const canvas = document.getElementById('game-canvas');
+            if (!canvas || !canvas.parentElement) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = Math.max(320, Math.floor(rect.width));
+            canvas.height = Math.max(240, Math.floor(rect.height));
+        }
+
+        function gameLoop(timestamp) {
+            if (!game.lastTime) game.lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - game.lastTime) / 1000);
+            game.lastTime = timestamp;
+
+            if (game.activeTab === 'game') {
+                updateSimulation(dt);
+                drawGame();
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            if (game.activeTab === 'game') {
+                drawGame();
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                cancelPlacement();
+                closeUpgradePanel();
+                return;
+            }
+            const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+            if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') return;
+
+            const towerEntry = Object.values(TOWER_TYPES).find(t => t.keyNum === e.key);
+            if (towerEntry) {
+                selectTowerForPlacement(towerEntry.id);
+            } else if (e.key.toLowerCase() === 'u' && game.selectedTowerId) {
+                upgradeSelectedTower();
+            } else if (e.key.toLowerCase() === 's' && game.selectedTowerId) {
+                sellSelectedTower();
+            }
+        });
+
+        (function init() {
+            const canvas = document.getElementById('game-canvas');
+            if (canvas) {
+                canvas.addEventListener('click', handleCanvasClick);
+                canvas.addEventListener('mousemove', (e) => {
+                    const rect = canvas.getBoundingClientRect();
+                    game.hoverPos = {
+                        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+                        y: ((e.clientY - rect.top) / rect.height) * canvas.height
+                    };
+                });
+                canvas.addEventListener('mouseleave', () => {
+                    game.hoverPos = null;
+                });
+            }
+
+            applyTheme();
+            renderShopAndOwned();
+            renderTowerShop();
+            renderQuizBank();
+            refillWordQueue(true);
+            showNextWord();
+            updateHUD();
+            resizeCanvas();
+            requestAnimationFrame(gameLoop);
+        })();
+    </script>
+</body>
+</html>
